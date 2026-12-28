@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>FPL transfer planner</title>
+<meta name="claude:search" content="A Fantasy Premier League transfer planner. Plan transfers gameweek by gameweek, see each player's upcoming fixtures colour-coded by difficulty, track bank, free transfers and hits, set captains and chips, and search for replacements. Looks like a pitch-green planning board, similar to a community FPL planning spreadsheet.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f6f3,#0c1410);--card:light-dark(#fff,#14201a);--ink:light-dark(#10201a,#e8efe9);--mut:light-dark(#5b6b63,#93a59b);--line:light-dark(#dfe6e1,#24342b);--pitch:#0d4a33;--pitch2:#0a3a28;--acc:#ff2d78;--lime:#d7ff4f;
+--d1:#0b7a43;--d2:#4fbf7a;--d3:light-dark(#d9dedb,#3a4640);--d4:#ff8a8a;--d5:#c81e3a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.num{font-family:"Barlow Condensed",Inter,sans-serif;font-weight:700;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,5vw,48px)}h2{font-size:26px;margin-bottom:10px}
+.band{padding:clamp(20px,3vw,36px) max(4vw,16px)}
+.top{background:linear-gradient(180deg,var(--pitch),var(--pitch2));color:#fff}
+.wrap{max-width:1240px;margin:0 auto}
+.row{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:end}
+.kpi{display:flex;flex-direction:column}.kpi .num{font-size:34px}.kpi span{font-size:13px;opacity:.8}
+.alert{margin-top:16px;background:var(--acc);color:#fff;border-radius:8px;padding:10px 14px;font-weight:600}
+.alert.ok{background:#ffffff22}
+.gws{display:flex;gap:8px;overflow-x:auto;padding:14px 0 4px}
+.gw{flex:none;border:0;border-radius:10px;background:#ffffff1a;color:#fff;padding:8px 12px;min-width:104px;text-align:left;cursor:pointer;font:inherit;min-height:44px}
+.gw b{font-family:"Barlow Condensed",sans-serif;font-size:20px;display:block}
+.gw small{display:block;font-size:13px;opacity:.85}
+.gw[aria-pressed=true]{background:var(--lime);color:#10201a}
+.gw .hit{color:var(--acc);font-weight:700}
+.gw[aria-pressed=true] .hit{color:#b00030}
+button,select,input{font:inherit;font-size:16px}
+.btn{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:8px 12px;min-height:40px;cursor:pointer}
+.btn.pri{background:var(--pitch);color:#fff;border-color:var(--pitch)}
+.btn.sm{padding:4px 10px;min-height:34px;font-size:14px}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:20px}
+@media(max-width:980px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th,td{padding:6px 6px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap;font-size:14px}
+th{font-size:13px;color:var(--mut);font-weight:500}
+tr.pos td{background:transparent;color:var(--mut);font-size:13px;padding-top:12px;border:0}
+.pn{font-weight:600}.tm{color:var(--mut);font-size:13px}
+.fx{display:inline-block;min-width:44px;text-align:center;border-radius:5px;padding:2px 4px;font-size:12px;font-weight:600;margin:1px}
+.f1{background:var(--d1);color:#fff}.f2{background:var(--d2);color:#06200f}.f3{background:var(--d3);color:var(--ink)}.f4{background:var(--d4);color:#3a0008}.f5{background:var(--d5);color:#fff}
+.fb{background:transparent;color:var(--mut);border:1px dashed var(--line)}
+.flag{color:var(--acc);font-weight:700}
+.cap{border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:50%;width:32px;height:32px;cursor:pointer;font-weight:700}
+.cap[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+tr.out td{opacity:.45;text-decoration:line-through}
+tr.new td:first-child{box-shadow:inset 4px 0 var(--lime)}
+.pending{background:var(--lime);color:#10201a;border-radius:10px;padding:10px 14px;margin-bottom:12px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.filters select,.filters input{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:6px 10px;min-height:40px}
+.filters input{flex:1 1 140px}
+.tlist{list-style:none;margin:0;padding:0}
+.tlist li{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}
+.muted{color:var(--mut);font-size:13px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 12px}
+.chip{border:1px solid var(--line);border-radius:20px;padding:4px 12px;background:transparent;color:var(--ink);cursor:pointer;min-height:36px;font-size:14px}
+.chip[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.chip:disabled{opacity:.35;cursor:not-allowed}
+.warn{color:var(--acc);font-size:13px;font-weight:600}
+@media(prefers-reduced-motion:no-preference){.gw,.btn{transition:background .15s}}
+</style>
+</head>
+<body>
+<header class="band top">
+ <div class="wrap">
+  <div class="row" style="justify-content:space-between">
+   <div><h1 id="tname">FPL transfer planner</h1><div id="sub" style="opacity:.85"></div></div>
+   <div class="row" id="kpis"></div>
+  </div>
+  <div id="alert"></div>
+  <div class="gws" id="gws" role="group" aria-label="Gameweeks"></div>
+ </div>
+</header>
+<main class="band"><div class="wrap grid">
+ <section>
+  <div id="pend"></div>
+  <div class="card">
+   <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:6px">
+    <h2 id="sqh">Squad</h2>
+    <div class="muted" id="sqm"></div>
+   </div>
+   <div class="chips" id="chipbar" role="group" aria-label="Chip for this gameweek"></div>
+   <div class="scroll"><table id="sq"></table></div>
+   <p class="muted">Click <b>Sell</b> to plan a transfer out in the selected gameweek, then pick the replacement on the right. C sets the captain. Fixture colours: FPL difficulty, green easy to red hard. xP is FPL's projection for the next gameweek only.</p>
+  </div>
+ </section>
+ <aside>
+  <div class="card" style="margin-bottom:20px">
+   <h2>Planned transfers</h2>
+   <ul class="tlist" id="tl"></ul>
+   <div class="row" style="margin-top:10px;gap:8px">
+    <button class="btn sm" id="undo">Undo last</button>
+    <button class="btn sm" id="clear">Clear plan</button>
+    <label class="muted">Free transfers now <select id="ft0" class="btn sm"></select></label>
+   </div>
+   <div class="muted" id="save" style="margin-top:8px"></div>
+  </div>
+  <div class="card">
+   <h2>Find players</h2>
+   <div class="filters">
+    <select id="fpos" aria-label="Position"><option value="0">All</option><option value="1">GK</option><option value="2">DEF</option><option value="3">MID</option><option value="4">FWD</option></select>
+    <select id="fsort" aria-label="Sort by"><option value="run">Fixtures next 5</option><option value="form">Form</option><option value="ep">xP next</option><option value="pts">Total points</option><option value="ppm">Points per £m</option></select>
+    <input id="fmax" type="number" step="0.1" placeholder="Max £m" aria-label="Max price">
+    <input id="fq" type="search" placeholder="Name or team" aria-label="Search">
+   </div>
+   <div class="scroll"><table id="fl"></table></div>
+  </div>
+ </aside>
+</div></main>
+<footer class="band muted"><div class="wrap" id="foot"></div></footer>
+<script>
+{
+const D=/*DATA*/;
+const POS=['','GK','DEF','MID','FWD'],G0=D.g0,NG=8,LAST=38;
+const T={};D.teams.forEach(t=>T[t.id]=t);
+const P={};D.pl.forEach(r=>P[r[0]]={id:r[0],n:r[1],t:r[2],p:r[3],c:r[4],form:r[5],ep:r[6],pts:r[7],min:r[8],st:r[9],ch:r[10],news:r[11]});
+const FX={};D.fix.forEach(([g,h,a,dh,da])=>{(FX[h+'_'+g]??=[]).push({o:a,h:1,d:dh});(FX[a+'_'+g]??=[]).push({o:h,h:0,d:da})});
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const m=x=>(x/10).toFixed(1);
+const $=id=>document.getElementById(id);
+const used=new Set(D.me.chips.map(c=>c[0]));
+const FTKEY=G0+':'+D.me.ft;
+let S={ft0:D.me.ft,ftFor:FTKEY,tr:[],cap:{},chip:{}},sel=G0,pend=null,db=null,saving=false,dirty=false;
+const sellOf=id=>D.me.sell[id]?D.me.sell[id][1]:(S.tr.find(t=>t.in===id)?.pr??P[id].c);
+const trs=()=>S.tr.slice().sort((a,b)=>a.gw-b.gw);
+function squadAt(g){let s=D.me.squad.slice();for(const t of trs())if(t.gw<=g){const i=s.indexOf(t.out);if(i>=0)s[i]=t.in}return s}
+function bankAt(g){let b=D.me.bank;for(const t of S.tr)if(t.gw<=g)b+=t.sv-t.pr;return b}
+function ftTable(){const r={};let ft=S.ft0;for(let g=G0;g<=LAST;g++){const n=S.tr.filter(t=>t.gw===g).length,c=S.chip[g];const free=c==='wildcard'||c==='freehit';const hit=free?0:Math.max(0,n-ft)*4;r[g]={ft,n,hit};ft=free?ft:Math.min(5,Math.max(0,ft-n)+1)}return r}
+function fxCells(tid,g,k){let o='';for(let x=g;x<g+k&&x<=LAST;x++){const f=FX[tid+'_'+x];if(!f){o+='<span class="fx fb">–</span>';continue}o+=f.map(z=>`<span class="fx f${z.d}" title="GW${x} ${z.h?'home':'away'}">${esc(z.h?T[z.o].s:T[z.o].s.toLowerCase())}</span>`).join('')}return o}
+function run(tid,g,k=5){let s=0;for(let x=g;x<g+k&&x<=LAST;x++)for(const z of FX[tid+'_'+x]||[])s+=6-z.d;return s}
+function deadline(g){const e=D.ev.find(v=>v[0]===g);return e?new Date(e[1]):null}
+function fmtD(d){return d.toLocaleString(undefined,{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}
+function clubs(s){const c={};s.forEach(id=>c[P[id].t]=(c[P[id].t]||0)+1);return Object.entries(c).filter(([,n])=>n>3).map(([t])=>T[t].s)}
+function header(){
+ $('tname').textContent=D.me.name+' planner';
+ $('sub').textContent=`Rank ${D.me.rank.toLocaleString()} · ${D.me.pts} pts · data from FPL, ${D.built}`;
+ const ft=ftTable(),dl=deadline(G0),left=dl?Math.max(0,dl-new Date()):0;
+ const k=[['£'+m(D.me.bank)+'m','in the bank'],[S.ft0,'free transfers'],[dl?Math.floor(left/864e5)+'d '+Math.floor(left%864e5/36e5)+'h':'–','to GW'+G0+' deadline']];
+ $('kpis').innerHTML=k.map(([a,b])=>`<div class="kpi"><div class="num">${esc(a)}</div><span>${esc(b)}</span></div>`).join('');
+ const firstHalfLeft=['3xc','bboost'].filter(c=>!used.has(c)&&!Object.entries(S.chip).some(([g,v])=>v===c&&+g<=19));
+ const nm={'3xc':'Triple Captain',bboost:'Bench Boost'};
+ $('alert').innerHTML=G0<=19&&firstHalfLeft.length?`<div class="alert">${firstHalfLeft.map(c=>nm[c]).join(' and ')} not planned yet: your first-half chips expire at the GW19 deadline. Pick a gameweek below.</div>`:'<div class="alert ok">First-half chips are planned.</div>';
+ let o='';for(let g=G0;g<G0+NG&&g<=LAST;g++){const f=ft[g],b=bankAt(g),c=S.chip[g];o+=`<button class="gw" data-g="${g}" aria-pressed="${g===sel}"><b>GW${g}${c?' · '+({wildcard:'WC',freehit:'FH','3xc':'TC',bboost:'BB'}[c]):''}</b><small>${f.n} of ${f.ft} FT${f.hit?` <span class="hit">−${f.hit}</span>`:''}</small><small>£${m(b)}m ITB</small></button>`}
+ $('gws').innerHTML=o;
+}
+function chipbar(){
+ const opts=[['','No chip'],['3xc','Triple Captain'],['bboost','Bench Boost'],['freehit','Free Hit'],['wildcard','Wildcard']];
+ $('chipbar').innerHTML=opts.map(([v,l])=>{const half=sel<=19?1:2;const usedHalf=v&&D.me.chips.some(c=>c[0]===v&&(c[1]<=19?1:2)===half);const other=v&&Object.entries(S.chip).some(([g,x])=>x===v&&+g!==sel&&((+g<=19?1:2)===half));const dis=v&&(usedHalf||other);return`<button class="chip" data-c="${v}" aria-pressed="${(S.chip[sel]||'')===v}" ${dis?'disabled':''}>${l}</button>`}).join('');
+}
+function squad(){
+ const s=squadAt(sel),prev=squadAt(sel-1),outs=S.tr.filter(t=>t.gw===sel).map(t=>t.out);
+ $('sqh').textContent=`Squad for GW${sel}`;
+ const v=s.reduce((a,id)=>a+sellOf(id),0)+bankAt(sel);
+ const cl=clubs(s);
+ $('sqm').innerHTML=`Value £${m(v)}m`+(cl.length?` · <span class="warn">more than 3 from ${esc(cl.join(', '))}</span>`:'');
+ const cap=S.cap[sel];
+ let o=`<thead><tr><th>Player</th><th>£</th><th>Next ${Math.min(6,LAST-sel+1)} fixtures</th><th>Form</th><th>xP</th><th>C</th><th></th></tr></thead><tbody>`;
+ for(let p=1;p<=4;p++){
+  o+=`<tr class="pos"><td colspan="7">${POS[p]}</td></tr>`;
+  const ids=[...s.filter(id=>P[id].p===p),...outs.filter(id=>P[id].p===p)];
+  for(const id of ids){const x=P[id],isOut=outs.includes(id),isNew=!prev.includes(id)&&!isOut,flag=x.ch!==null&&x.ch<100;
+   o+=`<tr class="${isOut?'out':''} ${isNew?'new':''}"><td><span class="pn">${esc(x.n)}</span> <span class="tm">${esc(T[x.t].s)}</span>${flag?` <span class="flag" title="${esc(x.news)}">${x.ch}%</span>`:''}</td><td>${m(D.me.squad.includes(id)?sellOf(id):x.c)}</td><td>${fxCells(x.t,sel,6)}</td><td>${x.form}</td><td>${x.ep}</td>
+   <td>${isOut?'':`<button class="cap" data-cap="${id}" aria-pressed="${cap===id}" aria-label="Captain ${esc(x.n)}">C</button>`}</td>
+   <td>${isOut?`<button class="btn sm" data-undo="${id}">Keep</button>`:`<button class="btn sm" data-sell="${id}">Sell</button>`}</td></tr>`}
+ }
+ $('sq').innerHTML=o+'</tbody>';
+}
+function pending(){
+ if(!pend){$('pend').innerHTML='';return}
+ const x=P[pend.out],avail=bankAt(pend.gw)+sellOf(pend.out);
+ $('pend').innerHTML=`<div class="pending"><span>Selling <b>${esc(x.n)}</b> in GW${pend.gw} for £${m(sellOf(pend.out))}m. Pick a ${POS[x.p]} up to £${m(avail)}m on the right.</span><button class="btn sm" id="cancel">Cancel</button></div>`;
+ $('fpos').value=x.p;$('fmax').value=m(avail);finder();
+}
+function finder(){
+ const pos=+$('fpos').value,mx=parseFloat($('fmax').value),q=$('fq').value.trim().toLowerCase(),srt=$('fsort').value;
+ const s=new Set(squadAt(sel));
+ let L=Object.values(P).filter(x=>!s.has(x.id)&&x.st!=='u'&&(!pos||x.p===pos)&&(isNaN(mx)||x.c<=mx*10+1e-6)&&(!q||x.n.toLowerCase().includes(q)||T[x.t].s.toLowerCase()===q||T[x.t].n.toLowerCase().includes(q)));
+ const key={run:x=>run(x.t,sel),form:x=>x.form,ep:x=>x.ep,pts:x=>x.pts,ppm:x=>x.pts/x.c}[srt];
+ L.sort((a,b)=>key(b)-key(a)||b.form-a.form);L=L.slice(0,40);
+ $('fl').innerHTML=`<thead><tr><th>Player</th><th>£</th><th>Form</th><th>Pts</th><th>Next 5</th><th></th></tr></thead><tbody>`+L.map(x=>`<tr><td><span class="pn">${esc(x.n)}</span> <span class="tm">${esc(T[x.t].s)} ${POS[x.p]}</span>${x.ch!==null&&x.ch<100?` <span class="flag">${x.ch}%</span>`:''}</td><td>${m(x.c)}</td><td>${x.form}</td><td>${x.pts}</td><td>${fxCells(x.t,sel,5)}</td><td>${pend&&pend.gw===sel?`<button class="btn sm pri" data-buy="${x.id}">Buy</button>`:''}</td></tr>`).join('')+'</tbody>';
+}
+function tlist(){
+ const L=trs();
+ $('tl').innerHTML=L.length?L.map((t,i)=>`<li><span>GW${t.gw}: ${esc(P[t.out].n)} → <b>${esc(P[t.in].n)}</b> <span class="muted">(+£${m(t.sv)} −£${m(t.pr)})</span></span><button class="btn sm" data-del="${S.tr.indexOf(t)}" aria-label="Remove transfer">✕</button></li>`).join(''):'<li class="muted">No transfers planned yet.</li>';
+ $('ft0').innerHTML=[0,1,2,3,4,5].map(n=>`<option ${n===S.ft0?'selected':''}>${n}</option>`).join('');
+}
+function draw(){header();chipbar();squad();pending();if(!pend)finder();tlist()}
+function changed(){draw();persist()}
+async function persist(){
+ dirty=true;if(saving)return;
+ try{localStorage.setItem('fplplan',JSON.stringify(S))}catch(e){}
+ if(!db){$('save').textContent='Saved in this browser only.';dirty=false;return}
+ saving=true;
+ while(dirty){dirty=false;try{await db.doc('plans/main').set(JSON.parse(JSON.stringify(S)));$('save').textContent='Plan saved.'}catch(e){$('save').textContent='Could not save the plan: '+e.message}}
+ saving=false;
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.g){sel=+b.dataset.g;pend=null;draw();return}
+ if(b.dataset.sell){pend={gw:sel,out:+b.dataset.sell};pending();$('fl').scrollIntoView({block:'nearest'});return}
+ if(b.id==='cancel'){pend=null;draw();return}
+ if(b.dataset.buy){const id=+b.dataset.buy;S.tr.push({gw:pend.gw,out:pend.out,in:id,sv:sellOf(pend.out),pr:P[id].c});for(const g in S.cap)if(+g>=pend.gw&&S.cap[g]===pend.out)delete S.cap[g];pend=null;changed();return}
+ if(b.dataset.undo){const id=+b.dataset.undo;S.tr=S.tr.filter(t=>!(t.gw===sel&&t.out===id));changed();return}
+ if(b.dataset.del!==undefined){S.tr.splice(+b.dataset.del,1);changed();return}
+ if(b.dataset.cap){const id=+b.dataset.cap;S.cap[sel]=S.cap[sel]===id?undefined:id;if(S.cap[sel]===undefined)delete S.cap[sel];changed();return}
+ if(b.dataset.c!==undefined){const c=b.dataset.c;if(c)S.chip[sel]=c;else delete S.chip[sel];changed();return}
+ if(b.id==='undo'){S.tr.pop();changed();return}
+ if(b.id==='clear'){if(b.dataset.arm){S={ft0:D.me.ft,ftFor:FTKEY,tr:[],cap:{},chip:{}};delete b.dataset.arm;b.textContent='Clear plan';changed()}else{b.dataset.arm=1;b.textContent='Tap again to clear';setTimeout(()=>{delete b.dataset.arm;b.textContent='Clear plan'},4000)}return}
+});
+$('ft0').addEventListener('change',e=>{S.ft0=+e.target.value;changed()});
+['fpos','fsort','fmax','fq'].forEach(id=>$(id).addEventListener('input',finder));
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&pend){pend=null;draw()}});
+const valid=s=>s&&Array.isArray(s.tr)&&s.tr.every(t=>P[t.out]&&P[t.in]);
+const fresh=l=>l.ftFor===FTKEY?l:{...l,ft0:D.me.ft,ftFor:FTKEY};
+try{const l=JSON.parse(localStorage.getItem('fplplan'));if(valid(l))S={...S,...fresh(l)}}catch(e){}
+$('foot').textContent=`Squad, prices, selling values, bank and free transfers come from FPL for GW${G0-1}. Selling prices for players bought in the plan assume no price change. Free Hit weeks are treated as free transfers with free transfers carried over; the squad does not revert after a Free Hit in this version.`;
+draw();
+setInterval(header,60000);
+(async()=>{try{db=await window.claude?.use?.('db')}catch(e){db=null}
+ if(!db){$('save').textContent='Saved in this browser only.';return}
+ const tm=setTimeout(()=>{$('save').textContent='Still loading your saved plan…'},10000);
+ try{const snap=await db.doc('plans/main').get();clearTimeout(tm);if(snap.exists&&valid(snap.data())){S={...S,...fresh(snap.data())};draw()}$('save').textContent='Plan saved.'}catch(e){clearTimeout(tm);$('save').textContent='Could not load the saved plan: '+e.message}
+})();
+}
+</script>
+</body>
+</html>
